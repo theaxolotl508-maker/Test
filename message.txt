@@ -1,0 +1,134 @@
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+
+local Lib = {}
+
+-- Configuración interna
+local GUI_NAME = "MyNotificationSystem"
+local PLAYER = Players.LocalPlayer
+local PLAYER_GUI = PLAYER:WaitForChild("PlayerGui")
+
+-- Crear la ScreenGui principal (contenedor) si no existe
+local function InitGUI()
+	local existingGui = PLAYER_GUI:FindFirstChild(GUI_NAME)
+	if existingGui then return existingGui end
+
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = GUI_NAME
+	screenGui.Parent = PLAYER_GUI
+	screenGui.ResetOnSpawn = false -- Para que no desaparezca al morir
+
+	-- Contenedor donde se apilan las notificaciones
+	local container = Instance.new("Frame")
+	container.Name = "Container"
+	container.Position = UDim2.new(0.8, 0, 0.5, 0) -- Lado derecho
+	container.Size = UDim2.new(0.18, 0, 0.4, 0)
+	container.BackgroundTransparency = 1
+	container.Parent = screenGui
+
+	-- Lista para organizar automáticamente (una debajo de otra)
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.Padding = UDim.new(0, 10) -- Espacio entre notificaciones
+	listLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	listLayout.Parent = container
+
+	return container
+end
+
+local Container = InitGUI()
+
+-- Función base para crear el estilo visual
+local function CreateTemplate(title, text, color)
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(1, 0, 0, 60)
+	frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	frame.BorderSizePixel = 0
+	frame.BackgroundTransparency = 1 -- Empieza invisible para la animación
+	
+	-- Bordes redondeados
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = frame
+	
+	-- Barra de color (Indicador de tipo)
+	local indicator = Instance.new("Frame")
+	indicator.Size = UDim2.new(0, 5, 1, 0)
+	indicator.BackgroundColor3 = color
+	indicator.BorderSizePixel = 0
+	indicator.Parent = frame
+	local indCorner = Instance.new("UICorner")
+	indCorner.CornerRadius = UDim.new(0, 8)
+	indCorner.Parent = indicator
+
+	-- Titulo
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Text = title
+	titleLabel.Font = Enum.Font.GothamBold
+	titleLabel.TextSize = 14
+	titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Size = UDim2.new(1, -15, 0, 20)
+	titleLabel.Position = UDim2.new(0, 10, 0, 5)
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	titleLabel.TextTransparency = 1
+	titleLabel.Parent = frame
+
+	-- Descripción
+	local descLabel = Instance.new("TextLabel")
+	descLabel.Text = text
+	descLabel.Font = Enum.Font.Gotham
+	descLabel.TextSize = 12
+	descLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+	descLabel.BackgroundTransparency = 1
+	descLabel.Size = UDim2.new(1, -15, 0, 30)
+	descLabel.Position = UDim2.new(0, 10, 0, 25)
+	descLabel.TextXAlignment = Enum.TextXAlignment.Left
+	descLabel.TextTransparency = 1
+	descLabel.Parent = frame
+
+	return frame, titleLabel, descLabel
+end
+
+-- Función principal para animar y mostrar
+function Lib:FireRaw(title, text, color, duration)
+	local frame, tLabel, dLabel = CreateTemplate(title, text, color)
+	frame.Parent = Container
+
+	-- Animación de Entrada (Fade In + Slide)
+	local tweenInfo = TweenInfo.new(0.5, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+	
+	TweenService:Create(frame, tweenInfo, {BackgroundTransparency = 0.2}):Play()
+	TweenService:Create(tLabel, tweenInfo, {TextTransparency = 0}):Play()
+	TweenService:Create(dLabel, tweenInfo, {TextTransparency = 0}):Play()
+
+	-- Destruir después del tiempo
+	task.delay(duration or 3, function()
+		-- Animación de Salida
+		local outTween = TweenService:Create(frame, TweenInfo.new(0.5), {BackgroundTransparency = 1})
+		TweenService:Create(tLabel, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
+		TweenService:Create(dLabel, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
+		outTween:Play()
+		
+		outTween.Completed:Wait()
+		frame:Destroy()
+	end)
+end
+
+-- === VARIACIONES PERSONALIZADAS (Tus "Types") ===
+
+-- Tipo 1: Éxito (Verde)
+function Lib:FireNotifyType1(msg)
+	Lib:FireRaw("Éxito", msg, Color3.fromRGB(85, 255, 127), 3)
+end
+
+-- Tipo 2: Alerta/Error (Rojo)
+function Lib:FireNotifyType2(msg)
+	Lib:FireRaw("Error", msg, Color3.fromRGB(255, 85, 85), 4)
+end
+
+-- Tipo 3: Información (Azul)
+function Lib:FireNotifyType3(msg)
+	Lib:FireRaw("Info", msg, Color3.fromRGB(85, 170, 255), 5)
+end
+
+return Lib
